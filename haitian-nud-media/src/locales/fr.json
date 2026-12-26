@@ -792,5 +792,12 @@
   "admin.logs_retention_heading": "Journal des relances VIP (J-7 / J-3 / J-1 / H+48)",
   "admin.logs_retention_desc": "Historique des notifications automatiques de rétention.",
   "admin.logs_migration_notice": "Exécutez la migration SQL 20261226_create_admin_activity_logs.sql dans Supabase pour activer l'enregistrement des activités.",
-  "admin.logs_empty": "Aucune entrée enregistrée pour ce filtre."
+  "admin.logs_empty": "Aucune entrée enregistrée pour ce filtre.",
+  "admin.members_filter_vip_expired": "VIP expirés",
+  "admin.members_plan_vip_expired": "VIP expiré",
+  "admin.members_empty": "Aucun membre ne correspond à ces critères.",
+  "admin.members_cannot_block_self": "Impossible de bloquer votre propre compte.",
+  "admin.pagination_prev": "Précédent",
+  "admin.pagination_next": "Suivant",
+  "admin.pagination_page": "Page {{page}} / {{totalPages}}"
 }

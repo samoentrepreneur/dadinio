@@ -792,5 +792,12 @@
   "admin.logs_retention_heading": "Registro de recordatorios VIP (D-7 / D-3 / D-1 / H+48)",
   "admin.logs_retention_desc": "Historial de notificaciones automáticas de retención.",
   "admin.logs_migration_notice": "Ejecuta la migración SQL 20261226_create_admin_activity_logs.sql en Supabase para activar el registro de actividades.",
-  "admin.logs_empty": "No hay entradas registradas para este filtro."
+  "admin.logs_empty": "No hay entradas registradas para este filtro.",
+  "admin.members_filter_vip_expired": "VIP vencidos",
+  "admin.members_plan_vip_expired": "VIP vencido",
+  "admin.members_empty": "Ningún miembro coincide con estos filtros.",
+  "admin.members_cannot_block_self": "No puedes bloquear tu propia cuenta.",
+  "admin.pagination_prev": "Anterior",
+  "admin.pagination_next": "Siguiente",
+  "admin.pagination_page": "Página {{page}} / {{totalPages}}"
 }

@@ -792,5 +792,12 @@
   "admin.logs_retention_heading": "VIP retention reminders log (D-7 / D-3 / D-1 / H+48)",
   "admin.logs_retention_desc": "Automated renewal and win-back notification history.",
   "admin.logs_migration_notice": "Run SQL migration 20261226_create_admin_activity_logs.sql in Supabase to enable activity logging.",
-  "admin.logs_empty": "No entries recorded for this filter."
+  "admin.logs_empty": "No entries recorded for this filter.",
+  "admin.members_filter_vip_expired": "Expired VIP",
+  "admin.members_plan_vip_expired": "VIP expired",
+  "admin.members_empty": "No members match these filters.",
+  "admin.members_cannot_block_self": "You cannot block your own account.",
+  "admin.pagination_prev": "Previous",
+  "admin.pagination_next": "Next",
+  "admin.pagination_page": "Page {{page}} / {{totalPages}}"
 }

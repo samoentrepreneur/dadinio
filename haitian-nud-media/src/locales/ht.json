@@ -792,5 +792,12 @@
   "admin.logs_retention_heading": "Jounal rapèl VIP (J-7 / J-3 / J-1 / H+48)",
   "admin.logs_retention_desc": "Istorik notifikasyon otomatik retansyon yo.",
   "admin.logs_migration_notice": "Egzekite migrasyon SQL 20261226_create_admin_activity_logs.sql nan Supabase pou aktive jounal aktivite a.",
-  "admin.logs_empty": "Pa gen okenn antre pou filtè sa a."
+  "admin.logs_empty": "Pa gen okenn antre pou filtè sa a.",
+  "admin.members_filter_vip_expired": "VIP ekspire",
+  "admin.members_plan_vip_expired": "VIP ekspire",
+  "admin.members_empty": "Pa gen okenn manm ki koresponn ak kritè sa yo.",
+  "admin.members_cannot_block_self": "Ou pa ka bloke pwòp kont ou.",
+  "admin.pagination_prev": "Anvan",
+  "admin.pagination_next": "Swivan",
+  "admin.pagination_page": "Paj {{page}} / {{totalPages}}"
 }
