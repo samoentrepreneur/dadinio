@@ -5,6 +5,7 @@ import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth-context";
+import { SiteSettingsProvider } from "@/lib/site-settings";
 import { Loader2 } from "lucide-react";
 
 // 🌐 Configuration de la traduction native (i18n)
@@ -105,6 +106,7 @@ function App() {
     <WouterRouter base={basePath}>
       <TooltipProvider>
         <AuthProvider>
+          <SiteSettingsProvider>
           <QueryClientProvider client={queryClient}>
             <ScrollToTop /> 
             
@@ -171,6 +173,7 @@ function App() {
               </div>
             </Layout> }
           </QueryClientProvider>
+          </SiteSettingsProvider>
         </AuthProvider>
       </TooltipProvider>
       <Toaster />

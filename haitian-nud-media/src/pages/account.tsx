@@ -12,10 +12,11 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { useDateLocale } from "@/lib/date-locale";
-import { Shield, Star, LogOut, Share2, Copy, Check, BellOff, BellRing, Trash2, Radio, Mail } from "lucide-react";
+import { Shield, Star, LogOut, Share2, Copy, Check, BellOff, BellRing, Trash2, Radio, Mail, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { getWatchHistory, clearWatchHistory, type WatchEntry } from "@/lib/local-store";
 import { listMyTickets, createTicket, type SupportTicket } from "@/lib/supabase-db";
+import { useSiteSettings } from "@/lib/site-settings";
 import { PwaInstallButton } from "@/components/pwa-install";
 import { isPushSupported, getPushPermission, subscribeToPush, unsubscribeFromPush, getCurrentSubscription, type PushPermission } from "@/lib/push-notifications";
 import { supabase, LIVE_ADMIN_EMAIL } from "@/lib/supabase";
@@ -28,6 +29,7 @@ export function Account() {
   const dateLocale = useDateLocale();
   const { t } = useTranslation();
   const { isSignedIn, appUser, session, signOut, isAdmin, isVip, refreshUser } = useAuth();
+  const { settings } = useSiteSettings();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = useState(false);
   const [subject, setSubject] = useState("");
@@ -353,21 +355,68 @@ export function Account() {
 
         {/* Support */}
         <TabsContent value="support" className="mt-8 grid grid-cols-1 gap-9 md:grid-cols-2 md:gap-8">
-          <div>
-            <h2 className={groupTitle}>{t("account.contact_support")}</h2>
-            <form onSubmit={handleSupportSubmit} className="space-y-4 rounded-2xl border border-border bg-card p-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="subject" className="text-sm text-muted-foreground">{t("common.subject")}</Label>
-                <Input id="subject" placeholder={t("Sujet...")} value={subject} onChange={(e) => setSubject(e.target.value)} className="h-10 bg-background" />
+          <div className="space-y-6">
+            <div>
+              <h2 className={groupTitle}>{t("support.direct_channels")}</h2>
+              <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                {settings.support_whatsapp_url && (
+                  <a
+                    href={settings.support_whatsapp_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between px-5 py-3.5 text-sm transition-colors hover:bg-muted/40"
+                  >
+                    <div>
+                      <div className="font-medium">WhatsApp</div>
+                      {settings.support_whatsapp_phone && (
+                        <div className="text-xs text-muted-foreground">{settings.support_whatsapp_phone}</div>
+                      )}
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                  </a>
+                )}
+                {settings.support_telegram_url && (
+                  <a
+                    href={settings.support_telegram_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between px-5 py-3.5 text-sm transition-colors hover:bg-muted/40"
+                  >
+                    <span className="font-medium">Telegram</span>
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                  </a>
+                )}
+                {settings.support_email && (
+                  <a
+                    href={`mailto:${settings.support_email}`}
+                    className="flex items-center justify-between px-5 py-3.5 text-sm transition-colors hover:bg-muted/40"
+                  >
+                    <div>
+                      <div className="font-medium">Email</div>
+                      <div className="text-xs text-muted-foreground">{settings.support_email}</div>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                  </a>
+                )}
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="message" className="text-sm text-muted-foreground">{t("common.message")}</Label>
-                <Textarea id="message" placeholder={t("Votre message...")} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} className="resize-none bg-background" />
-              </div>
-              <Button type="submit" disabled={ticketPending || !subject || !message} className="h-11 w-full rounded-full font-semibold">
-                {ticketPending ? t("Envoi...") : t("Envoyer")}
-              </Button>
-            </form>
+            </div>
+
+            <div>
+              <h2 className={groupTitle}>{t("account.contact_support")}</h2>
+              <form onSubmit={handleSupportSubmit} className="space-y-4 rounded-2xl border border-border bg-card p-5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="subject" className="text-sm text-muted-foreground">{t("common.subject")}</Label>
+                  <Input id="subject" placeholder={t("Sujet...")} value={subject} onChange={(e) => setSubject(e.target.value)} className="h-10 bg-background" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="message" className="text-sm text-muted-foreground">{t("common.message")}</Label>
+                  <Textarea id="message" placeholder={t("Votre message...")} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} className="resize-none bg-background" />
+                </div>
+                <Button type="submit" disabled={ticketPending || !subject || !message} className="h-11 w-full rounded-full font-semibold">
+                  {ticketPending ? t("Envoi...") : t("Envoyer")}
+                </Button>
+              </form>
+            </div>
           </div>
 
           <div>

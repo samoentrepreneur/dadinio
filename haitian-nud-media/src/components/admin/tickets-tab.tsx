@@ -4,7 +4,9 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { adminListTickets, adminReplyTicket, type SupportTicket } from "@/lib/supabase-db";import { useTranslation } from "react-i18next";
+import { adminListTickets, adminReplyTicket, type SupportTicket } from "@/lib/supabase-db";
+import { recordAdminActivity } from "./admin-activity";
+import { useTranslation } from "react-i18next";
 
 export function TicketsTab({ token }: {token: string;}) {const { t } = useTranslation();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -25,12 +27,19 @@ export function TicketsTab({ token }: {token: string;}) {const { t } = useTransl
     try {
       await adminReplyTicket(selectedTicket.id, replyText);
       toast.success(t("Réponse envoyée"));
+      await recordAdminActivity(token, {
+        action: "ticket_replied",
+        entityType: "ticket",
+        entityId: selectedTicket.id,
+        summary: `Reponse envoyee au ticket "${selectedTicket.subject}"`,
+        metadata: { ticketId: selectedTicket.id, userId: selectedTicket.userId },
+      });
       try {
         await fetch("https://api.haitiannud.com/api/push/send", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({
-            title: "📩 Réponse à votre ticket",
+            title: "Réponse à votre ticket",
             body: `Le support a répondu à : "${selectedTicket.subject}"`,
             url: "/account", icon: "/logo.jpg", targetUserId: selectedTicket.userId
           })

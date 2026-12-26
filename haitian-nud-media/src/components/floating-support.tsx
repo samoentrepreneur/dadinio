@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, X, Send, Headset } from 'lucide-react';
+import { MessageSquare, X, Send, Headset, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from "sonner";
 import { createTicket } from "@/lib/supabase-db";
+import { useSiteSettings } from "@/lib/site-settings";
 import { ADMIN_EMAIL } from "@/lib/supabase";
 import { useTranslation } from "react-i18next";
 
@@ -122,6 +123,7 @@ function MessageContent({ content }: { content: string }) {
 
 export function FloatingSupport({ currentUser }: {currentUser: any;}) {
   const { t } = useTranslation();
+  const { settings } = useSiteSettings();
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<'chat' | 'ticket'>('chat');
   const [input, setInput] = useState('');
@@ -283,6 +285,38 @@ export function FloatingSupport({ currentUser }: {currentUser: any;}) {
 
           {view === 'ticket' &&
             <div className="p-4 bg-background flex-1 overflow-y-auto">
+              {(settings.support_whatsapp_url || settings.support_telegram_url || settings.support_email) && (
+                <div className="mb-4 flex flex-wrap items-center gap-2 border-b border-border pb-3">
+                  {settings.support_whatsapp_url && (
+                    <a
+                      href={settings.support_whatsapp_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-amber-400 hover:text-amber-500"
+                    >
+                      WhatsApp <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {settings.support_telegram_url && (
+                    <a
+                      href={settings.support_telegram_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-amber-400 hover:text-amber-500"
+                    >
+                      Telegram <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {settings.support_email && (
+                    <a
+                      href={`mailto:${settings.support_email}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-amber-400 hover:text-amber-500"
+                    >
+                      {settings.support_email}
+                    </a>
+                  )}
+                </div>
+              )}
               {ticketSuccess ?
                 <div className="text-center py-8 text-emerald-500 font-medium text-sm">
                   {t("Votre message a bien été transmis !")} <br />

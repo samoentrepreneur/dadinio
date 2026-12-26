@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "wouter";
 import { PwaInstallButton } from "@/components/pwa-install";
+import { useSiteSettings } from "@/lib/site-settings";
 
 type IconProps = { d: string };
 
@@ -23,15 +24,16 @@ const PATHS = {
 
 export function Footer() {
   const { t } = useTranslation();
+  const { settings } = useSiteSettings();
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
   const socials = [
-    { label: "TikTok · @www.haitiannud.com", href: "https://tiktok.com/@www.haitiannud.com", d: PATHS.tiktok },
-    { label: "Instagram · @dg_haitian_nud", href: "https://www.instagram.com/dg_haitian_nud?igsh=azNndHRpaTAxdW54", d: PATHS.instagram },
-    { label: "Facebook · HAITIAN NUD", href: "https://www.facebook.com/profile.php?id=61589379306203", d: PATHS.facebook },
-    { label: t("Chaîne WhatsApp"), href: "https://whatsapp.com/channel/0029Vb7HrRy4Y9lh08zVuB3b", d: PATHS.whatsapp },
-    { label: t("Voye zen pa Telegram"), href: "https://t.me/dg_haitiannud", d: PATHS.telegram },
-  ];
+    { label: "TikTok", href: settings.social_tiktok_url, d: PATHS.tiktok },
+    { label: "Instagram", href: settings.social_instagram_url, d: PATHS.instagram },
+    { label: "Facebook", href: settings.social_facebook_url, d: PATHS.facebook },
+    { label: t("Chaîne WhatsApp"), href: settings.social_whatsapp_channel_url, d: PATHS.whatsapp },
+    { label: t("Voye zen pa Telegram"), href: settings.support_telegram_url, d: PATHS.telegram },
+  ].filter((item) => Boolean(item.href));
 
   const linkClass = "text-sm text-muted-foreground transition-colors hover:text-foreground";
   const headingClass = "mb-4 text-sm font-semibold";
@@ -47,7 +49,7 @@ export function Footer() {
 
           <ul className="mt-6 flex flex-wrap gap-2">
             {socials.map((s) => (
-              <li key={s.href}>
+              <li key={`${s.label}-${s.href}`}>
                 <a
                   href={s.href}
                   target="_blank"
@@ -80,9 +82,18 @@ export function Footer() {
         <div>
           <h4 className={headingClass}>{t("footer.distribution_channels")}</h4>
           <ul className="space-y-2.5">
-            <li><a href="https://t.me/hatiannud_canal" target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.join_group")}</a></li>
-            <li><a href="https://wa.me/50931310227" target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_whatsapp")}</a></li>
-            <li><a href="https://T.me/dg_haitiannud" target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_telegram")}</a></li>
+            {settings.social_telegram_channel_url && (
+              <li><a href={settings.social_telegram_channel_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.join_group")}</a></li>
+            )}
+            {settings.support_whatsapp_url && (
+              <li><a href={settings.support_whatsapp_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_whatsapp")}</a></li>
+            )}
+            {settings.support_telegram_url && (
+              <li><a href={settings.support_telegram_url} target="_blank" rel="noopener noreferrer" className={linkClass}>{t("footer.send_zen_telegram")}</a></li>
+            )}
+            {settings.support_email && (
+              <li><a href={`mailto:${settings.support_email}`} className={linkClass}>{settings.support_email}</a></li>
+            )}
           </ul>
         </div>
 

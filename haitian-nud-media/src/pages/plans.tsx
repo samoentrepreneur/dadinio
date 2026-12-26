@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
-import { getSupportContacts, type SupportContacts } from "@/lib/supabase-db";
+import { useSiteSettings } from "@/lib/site-settings";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
@@ -36,12 +36,6 @@ import { cn } from "@/lib/utils";
 
 import { isPushSupported, getPushPermission, subscribeToPush, notifyAdminsOfVipRequest } from "@/lib/push-notifications";
 
-const COMMUNITY_LINKS = [
-  { label: "Group WhatsApp 1", url: "https://chat.whatsapp.com/LOPVxj4kg01Eeol3La0oWC?s=cl&p=a&ilr=4&amv=2" },
-  { label: "Group WhatsApp 2", url: "https://chat.whatsapp.com/L0pruKgrYrcBTtNJZ1qXpv?s=cl&p=a&ilr=4&amv=2" },
-  { label: "Canal Telegram", url: "https://t.me/hatiannud_canal" },
-];
-
 // `name` reste en français : c'est la valeur enregistrée en base (vip_requests.plan_name).
 // L'affichage passe par t(`plans.name.${id}`).
 const SUBSCRIPTION_PLANS = [
@@ -54,9 +48,6 @@ const SUBSCRIPTION_PLANS = [
 type Plan = (typeof SUBSCRIPTION_PLANS)[number];
 type Step = "info" | "payment" | "success";
 type Method = "auto" | "manual";
-
-const NATCASH_NUMBER = "+509 32 49 24 65";
-const NATCASH_NAME = "Dafca Saint Vill";
 
 const VIP_BENEFITS = [
   { key: "plans.benefit_unlimited_access", icon: InfinityIcon },
@@ -73,6 +64,7 @@ const VIP_BENEFITS = [
 export function Plans() {
   const { t, i18n } = useTranslation();
   const { isSignedIn, appUser, isVip: isUserVip } = useAuth();
+  const { settings } = useSiteSettings();
   const [, setLocation] = useLocation();
 
   const supported = isPushSupported();
@@ -86,24 +78,22 @@ export function Plans() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pushPending, setPushPending] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [supportContacts, setSupportContacts] = useState<SupportContacts>({
-    whatsappUrl: "https://wa.me/50931310227",
-    telegramUrl: "https://t.me/dg_haitiannud",
-  });
+
+  const supportContacts = {
+    whatsappUrl: settings.support_whatsapp_url,
+    telegramUrl: settings.support_telegram_url,
+  };
+  const natcashNumber = settings.manual_natcash_number;
+  const natcashName = settings.manual_natcash_name;
+  const communityLinks = [
+    { label: t("Groupe WhatsApp VIP 1"), url: settings.community_whatsapp_group_1_url },
+    { label: t("Groupe WhatsApp VIP 2"), url: settings.community_whatsapp_group_2_url },
+    { label: t("Canal officiel Telegram"), url: settings.social_telegram_channel_url },
+  ].filter((item) => Boolean(item.url));
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
-
-  useEffect(() => {
-    let active = true;
-    getSupportContacts().then((contacts) => {
-      if (active) setSupportContacts(contacts);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const selectedPlan = SUBSCRIPTION_PLANS.find((p) => p.id === selectedPlanId) || SUBSCRIPTION_PLANS[1];
   const planName = (p: Plan) => t(`plans.name.${p.id}`);
@@ -158,7 +148,7 @@ export function Plans() {
 
   const copyNumber = async () => {
     try {
-      await navigator.clipboard.writeText(NATCASH_NUMBER.replace(/\s/g, ""));
+      await navigator.clipboard.writeText(natcashNumber.replace(/\s/g, ""));
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -468,12 +458,13 @@ export function Plans() {
 
                 {BenefitsSection}
 
+                {communityLinks.length > 0 && (
                 <div className="mt-12">
                   <h2 className="text-sm font-semibold text-muted-foreground">{t("plans.communities_title")}</h2>
                   <div className="mt-3 divide-y divide-border rounded-2xl border border-border">
-                    {COMMUNITY_LINKS.map((l) => (
+                    {communityLinks.map((l) => (
                       <a
-                        key={l.url}
+                        key={`${l.label}-${l.url}`}
                         href={l.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -485,6 +476,7 @@ export function Plans() {
                     ))}
                   </div>
                 </div>
+                )}
               </section>
 
               <div className="hidden lg:col-span-5 lg:block">
@@ -672,7 +664,7 @@ export function Plans() {
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-xs text-muted-foreground">{t("plans.account_number")}</div>
-                          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{NATCASH_NUMBER}</div>
+                          <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{natcashNumber}</div>
                         </div>
                         <button
                           type="button"
@@ -685,7 +677,7 @@ export function Plans() {
                       </div>
                       <div className="mt-3 border-t border-border pt-3 text-sm">
                         <span className="text-muted-foreground">{t("plans.account_name")} : </span>
-                        <span className="font-medium">{NATCASH_NAME}</span>
+                        <span className="font-medium">{natcashName}</span>
                       </div>
                     </div>
                   </div>
