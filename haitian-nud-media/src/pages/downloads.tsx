@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
+import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -12,10 +13,11 @@ import {
   formatBytes,
   type OfflineVideo } from
 "@/lib/offline-store";
-import { Play, Trash2, WifiOff, ArrowLeft } from "lucide-react";
+import { Play, Trash2, WifiOff, ArrowLeft, Lock } from "lucide-react";
 
 export function DownloadsPage() {
   const { t } = useTranslation();
+  const { isSignedIn, isVip, isLoading: authLoading } = useAuth();
   const [videos, setVideos] = useState<OfflineVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -31,11 +33,15 @@ export function DownloadsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    loadVideos();
-  }, [loadVideos]);
+    if (!authLoading && isSignedIn && isVip) {
+      loadVideos();
+    } else if (!authLoading) {
+      setLoading(false);
+    }
+  }, [authLoading, isSignedIn, isVip, loadVideos]);
 
   const handleDelete = async (id: string) => {
     try {
@@ -79,11 +85,37 @@ export function DownloadsPage() {
 
       <h1 className="font-serif text-4xl font-semibold tracking-tight md:text-5xl">{t("downloads.my_downloads")}</h1>
 
-      {loading ? (
+      {authLoading || loading ? (
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton key={i} className="aspect-video w-full rounded-2xl" />
           ))}
+        </div>
+      ) : !isSignedIn ? (
+        <div className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
+          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+            <Lock className="h-6 w-6 text-muted-foreground" />
+          </div>
+          <h2 className="font-serif text-2xl font-semibold">{t("downloads.vip_only_title")}</h2>
+          <p className="mt-2 text-muted-foreground">{t("downloads.login_required_desc")}</p>
+          <Link href="/login">
+            <Button className="mt-8 h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300">
+              {t("Se connecter")}
+            </Button>
+          </Link>
+        </div>
+      ) : !isVip ? (
+        <div className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
+          <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/15 text-amber-500">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h2 className="font-serif text-2xl font-semibold">{t("downloads.vip_only_title")}</h2>
+          <p className="mt-2 text-muted-foreground">{t("downloads.vip_only_desc")}</p>
+          <Link href="/plans">
+            <Button className="mt-8 h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300">
+              {t("account.become_vip_now")}
+            </Button>
+          </Link>
         </div>
       ) : videos.length === 0 ? (
         <div className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
@@ -92,7 +124,7 @@ export function DownloadsPage() {
           </div>
           <h2 className="font-serif text-2xl font-semibold">{t("downloads.no_downloads")}</h2>
           <p className="mt-2 text-muted-foreground">
-            {t("Téléchargez des vidéos pour les regarder sans connexion internet. Maximum 5 vidéos.")}
+            {t("downloads.unlimited_desc")}
           </p>
           <Link href="/">
             <Button className="mt-8 h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300">
@@ -103,7 +135,7 @@ export function DownloadsPage() {
       ) : (
         <>
           <p className="mt-3 text-muted-foreground">
-            {t("{{used}}/5 vidéos — {{size}} utilisés", { used: videos.length, size: formatBytes(totalBytes) })}
+            {t("downloads.storage_summary", { count: videos.length, size: formatBytes(totalBytes) })}
           </p>
 
           <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">

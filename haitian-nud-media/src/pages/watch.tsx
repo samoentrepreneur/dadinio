@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth-context";
 import { useTranslation } from "react-i18next";
 import {
@@ -49,7 +49,8 @@ export function Watch() {
   const dateLocale = useDateLocale();
   const { id } = useParams<{id: string;}>();
   const { t, i18n } = useTranslation();
-  const { isSignedIn, user, appUser, isLoading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
+  const { isSignedIn, user, appUser, session, isVip: isUserVip, isLoading: authLoading } = useAuth();
 
   const [video, setVideo] = useState<Video | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -68,8 +69,6 @@ export function Watch() {
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
-
-  const isUserVip = isSignedIn && appUser && (appUser as any).plan === "vip";
 
   useEffect(() => {
     if (!id) return;
@@ -114,6 +113,10 @@ export function Watch() {
     };
 
     const checkOffline = async () => {
+      if (!isUserVip) {
+        setIsOfflineAvailable(false);
+        return;
+      }
       try {
         const list = await listOfflineVideos();
         setIsOfflineAvailable(list.some((v) => v.id === id));
@@ -125,7 +128,7 @@ export function Watch() {
     loadVideo();
     loadComments();
     checkOffline();
-  }, [id, user?.id]);
+  }, [id, user?.id, isUserVip]);
 
   const copyLink = async () => {
     try {
@@ -169,14 +172,20 @@ export function Watch() {
     }
   };
 
+  const promptVipUpgrade = (messageKey: string) => {
+    toast.info(t(messageKey));
+    setLocation("/plans");
+  };
+
   const handleDownload = async () => {
-    if (!id || !appUser) return;
-    if (!isSignedIn) {
+    if (!id) return;
+    if (!isSignedIn || !appUser || !session?.access_token) {
       toast.error(t("Vous devez être connecté pour télécharger"));
+      setLocation("/login");
       return;
     }
-    if (video?.isVip && !isUserVip) {
-      toast.error(t("Vidéo VIP Abonnez-vous pour accéder au téléchargement."));
+    if (!isUserVip) {
+      promptVipUpgrade("watch.vip_download_only");
       return;
     }
 
@@ -184,7 +193,7 @@ export function Watch() {
     const toastId = toast.loading(t("Démarrage du téléchargement..."));
 
     try {
-      const res = await requestDownload(id, appUser.id, isUserVip ?? false, appUser.freeDownloadsUsed);
+      const res = await requestDownload(id, appUser.id, true, 0);
       const rawDownloadUrl = res.url || video?.videoUrl;
 
       if (!rawDownloadUrl) {
@@ -192,31 +201,39 @@ export function Watch() {
       }
 
       const downloadTargetUrl = getProxyDownloadUrl(rawDownloadUrl, video?.title);
+      const response = await fetch(downloadTargetUrl, {
+        mode: "cors",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("vip_required");
+      }
+      if (!response.ok) {
+        throw new Error(t("Erreur lors du lancement du téléchargement"));
+      }
+
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = downloadTargetUrl;
+      a.href = blobUrl;
       const filename = `${(video?.title || "video").replace(/[^a-zA-Z0-9_\-]/g, "_")}.mp4`;
       a.setAttribute("download", filename);
 
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 
-      toast.success(
-        isUserVip ? t("Téléchargement lancé dans le navigateur !") : t("Téléchargement lancé. {{remaining}} restant(s).", { remaining: res.remaining }),
-        { id: toastId }
-      );
+      toast.success(t("Téléchargement lancé dans le navigateur !"), { id: toastId });
     } catch (e: any) {
-      if (e.message === 'vip_required') {
-        toast.error(t("Abonnement VIP requis pour cette vidéo."), { id: toastId });
-      } else if (e.message === 'quota_exceeded') {
-        toast.error(t("Limite atteinte. Revenez demain ou passez VIP pour un accès illimité."), { id: toastId });
+      if (e?.message === "vip_required") {
+        toast.error(t("watch.vip_download_only"), { id: toastId });
+        setLocation("/plans");
       } else {
-        if (video?.videoUrl) {
-          window.location.href = getProxyDownloadUrl(video.videoUrl, video?.title);
-          toast.success(t("Téléchargement démarré."), { id: toastId });
-        } else {
-          toast.error(e?.message || t("Erreur lors du lancement du téléchargement"), { id: toastId });
-        }
+        toast.error(e?.message || t("Erreur lors du lancement du téléchargement"), { id: toastId });
       }
     } finally {
       setDownloadPending(false);
@@ -224,16 +241,26 @@ export function Watch() {
   };
 
   const handleOfflineDownload = async () => {
-    if (!video || !video.videoUrl) return;
-    if (!isSignedIn) {
+    if (!video || !id) return;
+    if (!isSignedIn || !appUser || !session?.access_token) {
       toast.error(t("Vous devez être connecté pour regarder hors ligne"));
+      setLocation("/login");
       return;
     }
+    if (!isUserVip) {
+      promptVipUpgrade("watch.vip_offline_only");
+      return;
+    }
+    if (!video.videoUrl) return;
+
     setOfflineDownloading(true);
     const toastId = toast.loading(t("Démarrage de la sauvegarde offline..."));
 
     try {
-      const proxiedVideoUrl = getProxyVideoUrl(video.videoUrl);
+      const res = await requestDownload(id, appUser.id, true, 0);
+      const rawUrl = res.url || video.videoUrl;
+      const proxiedVideoUrl = getProxyVideoUrl(rawUrl);
+
       await downloadAndSaveVideo(
         video.id,
         proxiedVideoUrl,
@@ -247,12 +274,18 @@ export function Watch() {
           if (pct % 10 === 0) {
             toast.loading(t("Téléchargement offline : {{pct}}%", { pct }), { id: toastId });
           }
-        }
+        },
+        session.access_token
       );
       toast.success(t("Vidéo disponible offline !"), { id: toastId });
       setIsOfflineAvailable(true);
     } catch (e: any) {
       console.error("Erreur Offline :", e);
+      if (e?.message === "vip_required") {
+        toast.error(t("watch.vip_offline_only"), { id: toastId });
+        setLocation("/plans");
+        return;
+      }
       let msg = e?.message || t("Erreur de téléchargement offline");
       if (msg.includes("503") || msg.includes("Failed to fetch")) {
         msg = t("watch.slow_connection");
@@ -319,8 +352,10 @@ export function Watch() {
   }
 
   const hasDescription = Boolean(video.description?.trim());
-  const canDownload = isSignedIn && (!video.isVip || isUserVip);
+  const canDownload = isSignedIn && isUserVip;
   const pill = "h-10 rounded-full bg-muted px-4 text-sm font-medium text-foreground hover:bg-muted/70";
+  const lockedPill =
+    "h-10 rounded-full border border-border bg-muted/40 px-4 text-sm font-medium text-muted-foreground hover:border-amber-400/60 hover:text-foreground";
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 pb-28 pt-6 md:pt-8">
@@ -372,7 +407,7 @@ export function Watch() {
 
           {/* ACTIONS */}
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            {canDownload && (
+            {canDownload ? (
               <Button
                 onClick={handleDownload}
                 disabled={downloadPending}
@@ -380,6 +415,18 @@ export function Watch() {
               >
                 {downloadPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
                 {downloadPending ? t("Téléchargement...") : t("Télécharger")}
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => promptVipUpgrade("watch.vip_download_only")}
+                className={lockedPill}
+              >
+                <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" />
+                {t("Télécharger")}
+                <span className="ml-2 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                  VIP
+                </span>
               </Button>
             )}
 
@@ -402,8 +449,8 @@ export function Watch() {
               <Copy className="h-4 w-4" />
             </Button>
 
-            {canDownload &&
-              (isOfflineAvailable ? (
+            {canDownload ? (
+              isOfflineAvailable ? (
                 <span className="inline-flex h-10 items-center rounded-full bg-emerald-500/10 px-4 text-sm font-medium text-emerald-600 dark:text-emerald-400">
                   <WifiOff className="mr-2 h-4 w-4" /> {t("Disponible offline")}
                 </span>
@@ -415,7 +462,20 @@ export function Watch() {
                     <><WifiOff className="mr-2 h-4 w-4" />{t("watch.watch_offline")}</>
                   )}
                 </Button>
-              ))}
+              )
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => promptVipUpgrade("watch.vip_offline_only")}
+                className={lockedPill}
+              >
+                <Lock className="mr-2 h-3.5 w-3.5 text-amber-500" />
+                {t("watch.watch_offline")}
+                <span className="ml-2 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                  VIP
+                </span>
+              </Button>
+            )}
           </div>
 
           {hasDescription && (

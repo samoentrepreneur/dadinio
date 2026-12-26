@@ -22,6 +22,7 @@ interface AuthContextType {
   session: Session | null;
   isLoading: boolean;
   isAdmin: boolean;
+  isVip: boolean;
   isSignedIn: boolean;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, displayName?: string) => Promise<{ error: any; data: any }>;
@@ -29,6 +30,14 @@ interface AuthContextType {
   refreshUser: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: any }>;
   updatePassword: (password: string) => Promise<{ error: any }>;
+}
+
+export function isActiveVipUser(appUser: AppUser | null | undefined): boolean {
+  if (!appUser || appUser.blocked) return false;
+  if (appUser.isAdmin) return true;
+  if (appUser.plan !== 'vip') return false;
+  if (!appUser.subscriptionEndsAt) return true;
+  return new Date(appUser.subscriptionEndsAt).getTime() > Date.now();
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -210,6 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const isAdmin = appUser?.isAdmin ?? false;
+  const isVip = isActiveVipUser(appUser);
   const isSignedIn = !!user;
 
   return (
@@ -219,6 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       isLoading,
       isAdmin,
+      isVip,
       isSignedIn,
       signIn,
       signUp,

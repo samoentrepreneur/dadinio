@@ -9,13 +9,10 @@ import { PaymentLogo } from "@/components/payment-logos";
 import { cn } from "@/lib/utils";
 
 const PLANS = [
-  { id: "decouverte", amount: 750, days: 7 },
-  { id: "starter", amount: 1000, days: 10 },
-  { id: "standard", amount: 1375, days: 15 },
-  { id: "avantage", amount: 2500, days: 30 },
-  { id: "prolonje", amount: 3000, days: 40 },
-  { id: "confort", amount: 7500, days: 105 },
-  { id: "vip_privilege", amount: 25000, days: 365 },
+  { id: "decouverte", amount: 900, priceUsd: 7, days: 7 },
+  { id: "mensuel", amount: 3000, priceUsd: 23, days: 30 },
+  { id: "trimestriel", amount: 9000, priceUsd: 69, days: 90 },
+  { id: "annuel", amount: 28000, priceUsd: 215, days: 365 },
 ];
 
 const fieldClass =
@@ -25,13 +22,15 @@ export function TranzakCheckout() {
   const { t, i18n } = useTranslation();
   const { session, isSignedIn } = useAuth();
   const [, setLocation] = useLocation();
-  const [planId, setPlanId] = useState(new URLSearchParams(window.location.search).get("planId") || "avantage");
+  const requestedPlanId = new URLSearchParams(window.location.search).get("planId");
+  const initialPlanId = PLANS.some((p) => p.id === requestedPlanId) ? (requestedPlanId as string) : "mensuel";
+  const [planId, setPlanId] = useState(initialPlanId);
   const [method, setMethod] = useState<"moncash" | "natcash">("moncash");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(session?.user?.email || "");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
-  const plan = useMemo(() => PLANS.find((p) => p.id === planId) || PLANS[3], [planId]);
+  const plan = useMemo(() => PLANS.find((p) => p.id === planId) || PLANS[1], [planId]);
   const planLabel = (id: string) => t(`plans.name.${id}`);
 
   async function submit(e: React.FormEvent) {
@@ -55,7 +54,7 @@ export function TranzakCheckout() {
           "Idempotency-Key": idempotencyKey,
         },
         body: JSON.stringify({
-          planId,
+          planId: plan.id,
           paymentMethod: method,
           customerName: name.trim(),
           customerEmail: email.trim(),
@@ -99,16 +98,20 @@ export function TranzakCheckout() {
           >
             {PLANS.map((p) => (
               <option key={p.id} value={p.id}>
-                {planLabel(p.id)} · {t("plans.days_count", { days: p.days })}
+                {planLabel(p.id)} ({t(`plans.duration.${p.id}`)}) · {t("plans.price_line", { htg: p.amount.toLocaleString(i18n.language), usd: p.priceUsd })}
               </option>
             ))}
           </select>
           <div className="mt-5 flex items-end justify-between border-t border-border pt-4">
             <span className="text-sm text-muted-foreground">{t("pay.amount")}</span>
-            <span className="font-serif text-3xl font-semibold tabular-nums">
-              {plan.amount.toLocaleString(i18n.language)}{" "}
-              <span className="text-lg font-medium text-muted-foreground">HTG</span>
-            </span>
+            <div className="text-right">
+              <span className="font-serif text-3xl font-semibold tabular-nums">
+                {t("plans.htg_currency", { amount: plan.amount.toLocaleString(i18n.language) })}
+              </span>
+              <div className="mt-0.5 text-sm text-muted-foreground tabular-nums">
+                ${plan.priceUsd} USD
+              </div>
+            </div>
           </div>
         </div>
 

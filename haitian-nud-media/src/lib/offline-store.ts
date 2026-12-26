@@ -1,6 +1,5 @@
 // Offline video storage using IndexedDB
-// Stores video metadata + video blob for offline viewing
-// Limit: 5 videos max (100MB each = ~500MB limit)
+// Stores video metadata + video blob for unlimited VIP offline viewing (bounded by browser storage quota)
 
 import { toast } from "sonner";
 import i18n from "@/i18n";
@@ -8,7 +7,6 @@ import i18n from "@/i18n";
 const DB_NAME = "haitian-nud-offline";
 const DB_VERSION = 1;
 const STORE_NAME = "videos";
-const MAX_OFFLINE_VIDEOS = 5;
 
 interface OfflineVideo {
   id: string;
@@ -73,18 +71,6 @@ export async function getOfflineVideo(id: string): Promise<OfflineVideo | null> 
 export async function saveOfflineVideo(video: Omit<OfflineVideo, "downloadedAt" | "sizeBytes">): Promise<void> {
   try {
     const db = await openDB();
-    const count = await new Promise<number>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.count();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-
-    if (count >= MAX_OFFLINE_VIDEOS) {
-      db.close();
-      throw new Error(`Limite atteinte : ${MAX_OFFLINE_VIDEOS} vidéos maximum. Supprimez une vidéo pour en ajouter une autre.`);
-    }
 
     const entry: OfflineVideo = {
       ...video,
@@ -101,13 +87,12 @@ export async function saveOfflineVideo(video: Omit<OfflineVideo, "downloadedAt" 
       tx.oncomplete = () => db.close();
     });
   } catch (err: any) {
-    // Gestion du quota dépassé (QuotaExceededError)
     if (err.name === "QuotaExceededError" || err.message?.toLowerCase().includes("quota")) {
       toast.error(i18n.t("Stockage plein, impossible de sauvegarder la vidéo."));
     } else {
       toast.error(err.message || i18n.t("Erreur lors de la sauvegarde hors-ligne."));
     }
-    throw err; // On relance l'erreur pour que le composant appelant puisse réagir
+    throw err;
   }
 }
 
@@ -131,9 +116,21 @@ export async function downloadAndSaveVideo(
   thumbnailUrl: string,
   durationSec: number,
   category: string,
-  onProgress?: (loaded: number, total: number) => void
+  onProgress?: (loaded: number, total: number) => void,
+  accessToken?: string
 ): Promise<void> {
-  const response = await fetch(videoUrl, { mode: "cors" });
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  const response = await fetch(videoUrl, {
+    mode: "cors",
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
+  });
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("vip_required");
+  }
   if (!response.ok) {
     throw new Error(`Erreur de téléchargement : ${response.status}`);
   }
@@ -183,5 +180,4 @@ export function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
 
-export { MAX_OFFLINE_VIDEOS };
 export type { OfflineVideo };

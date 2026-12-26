@@ -27,7 +27,7 @@ const NEWSLETTER_API_BASE = "https://api.haitiannud.com";
 export function Account() {
   const dateLocale = useDateLocale();
   const { t } = useTranslation();
-  const { isSignedIn, appUser, session, signOut, isAdmin, refreshUser } = useAuth();
+  const { isSignedIn, appUser, session, signOut, isAdmin, isVip, refreshUser } = useAuth();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [isLoadingTickets, setIsLoadingTickets] = useState(false);
   const [subject, setSubject] = useState("");
@@ -129,7 +129,6 @@ export function Account() {
     window.location.href = import.meta.env.BASE_URL || "/";
   };
 
-  const isVip = appUser?.plan === "vip";
   const endsAt = appUser?.subscriptionEndsAt ? new Date(appUser.subscriptionEndsAt) : null;
   const daysLeft = endsAt ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 86400000)) : null;
   const initial = (appUser?.displayName || appUser?.email || "U").charAt(0).toUpperCase();
@@ -213,12 +212,13 @@ export function Account() {
         ) : (
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-sm text-muted-foreground">{t("account.quota_remaining")}</p>
-              <p className="mt-1 font-serif text-4xl font-semibold tabular-nums tracking-tight">
-                {Math.max(0, 3 - (appUser?.freeDownloadsUsed || 0))}
-                <span className="ml-1 text-xl font-medium text-muted-foreground">/ 3</span>
+              <p className="text-sm text-muted-foreground">{t("account.plan")}</p>
+              <p className="mt-1 font-serif text-3xl font-semibold tracking-tight md:text-4xl">
+                {t("account.free_member")}
               </p>
-              <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t("account.free_plan_msg")}</p>
+              <p className="mt-2 max-w-md text-sm text-muted-foreground">
+                {t("account.free_plan_benefits_hint")}
+              </p>
             </div>
             <Link href="/plans">
               <Button className="h-11 w-full rounded-full bg-amber-400 px-7 font-semibold text-black hover:bg-amber-300 sm:w-auto">

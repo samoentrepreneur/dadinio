@@ -3,11 +3,32 @@ import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
+import { getSupportContacts, type SupportContacts } from "@/lib/supabase-db";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowUpRight, BellRing, Check, Copy, Crown, FileImage,
-  Loader2, Lock, ShieldAlert, ShieldCheck, Zap, Hand,
+  ArrowLeft,
+  ArrowUpRight,
+  Ban,
+  BellRing,
+  Check,
+  Copy,
+  Crown,
+  Download,
+  FileImage,
+  Film,
+  Gauge,
+  Hand,
+  Headphones,
+  Infinity as InfinityIcon,
+  Loader2,
+  Lock,
+  MonitorPlay,
+  ShieldAlert,
+  ShieldCheck,
+  Tv,
+  UserPlus,
+  Zap,
 } from "lucide-react";
 import { PaymentLogos } from "@/components/payment-logos";
 import { cn } from "@/lib/utils";
@@ -23,53 +44,72 @@ const COMMUNITY_LINKS = [
 // `name` reste en français : c'est la valeur enregistrée en base (vip_requests.plan_name).
 // L'affichage passe par t(`plans.name.${id}`).
 const SUBSCRIPTION_PLANS = [
-  { id: "decouverte", name: "Découverte", priceUsd: 6, htg: 750, days: 7 },
-  { id: "starter", name: "Starter", priceUsd: 8, htg: 1000, days: 10 },
-  { id: "standard", name: "Standard", priceUsd: 11, htg: 1375, days: 15 },
-  { id: "avantage", name: "Avantage", priceUsd: 20, htg: 2500, days: 30, popular: true },
-  { id: "prolonje", name: "Prolonje", priceUsd: 24, htg: 3000, days: 40 },
-  { id: "confort", name: "Confort", priceUsd: 60, htg: 7500, days: 105 },
-  { id: "vip_privilege", name: "VIP Privilège", priceUsd: 200, htg: 25000, days: 365 },
+  { id: "decouverte", name: "Découverte", priceUsd: 7, htg: 900, days: 7 },
+  { id: "mensuel", name: "Mensuel", priceUsd: 23, htg: 3000, days: 30, popular: true },
+  { id: "trimestriel", name: "Trimestriel", priceUsd: 69, htg: 9000, days: 90 },
+  { id: "annuel", name: "Annuel", priceUsd: 215, htg: 28000, days: 365, saveBadgeKey: "plans.save_22" as const },
 ];
 
 type Plan = (typeof SUBSCRIPTION_PLANS)[number];
 type Step = "info" | "payment" | "success";
 type Method = "auto" | "manual";
 
-const BASE_DAILY = SUBSCRIPTION_PLANS[0].priceUsd / SUBSCRIPTION_PLANS[0].days;
-const dailyOf = (p: Plan) => p.priceUsd / p.days;
-const savingOf = (p: Plan) => Math.round((1 - dailyOf(p) / BASE_DAILY) * 100);
-
 const NATCASH_NUMBER = "+509 32 49 24 65";
 const NATCASH_NAME = "Dafca Saint Vill";
 
+const VIP_BENEFITS = [
+  { key: "plans.benefit_unlimited_access", icon: InfinityIcon },
+  { key: "plans.benefit_ad_free", icon: Ban },
+  { key: "plans.benefit_support_247", icon: Headphones, hasSupportLinks: true },
+  { key: "plans.benefit_full_hd", icon: MonitorPlay },
+  { key: "plans.benefit_multi_device", icon: Tv },
+  { key: "plans.benefit_friend_profile", icon: UserPlus },
+  { key: "plans.benefit_creators_catalog", icon: Film },
+  { key: "plans.benefit_fast_playback", icon: Gauge },
+  { key: "plans.benefit_offline_downloads", icon: Download },
+] as const;
+
 export function Plans() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
+  const { isSignedIn, appUser, isVip: isUserVip } = useAuth();
   const [, setLocation] = useLocation();
 
-  const isUserVip = isSignedIn && appUser && (appUser as any).plan === "vip";
   const supported = isPushSupported();
 
   const [step, setStep] = useState<Step>("info");
-  const [selectedPlanId, setSelectedPlanId] = useState<string>("avantage");
+  const [selectedPlanId, setSelectedPlanId] = useState<string>("mensuel");
+  const [showRenewalPlans, setShowRenewalPlans] = useState(false);
   const [method, setMethod] = useState<Method>("auto");
   const [origin, setOrigin] = useState<"abroad" | "haiti">("haiti");
   const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pushPending, setPushPending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [supportContacts, setSupportContacts] = useState<SupportContacts>({
+    whatsappUrl: "https://wa.me/50931310227",
+    telegramUrl: "https://t.me/dg_haitiannud",
+  });
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [step]);
 
-  const selectedPlan = SUBSCRIPTION_PLANS.find((p) => p.id === selectedPlanId) || SUBSCRIPTION_PLANS[3];
+  useEffect(() => {
+    let active = true;
+    getSupportContacts().then((contacts) => {
+      if (active) setSupportContacts(contacts);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedPlan = SUBSCRIPTION_PLANS.find((p) => p.id === selectedPlanId) || SUBSCRIPTION_PLANS[1];
   const planName = (p: Plan) => t(`plans.name.${p.id}`);
-  const fmtDays = (n: number) => t("plans.days_count", { days: n });
-  const fmtHtg = (n: number) => `${n.toLocaleString(i18n.language)} HTG`;
-  const fmtDaily = (p: Plan) =>
-    t("plans.per_day", { price: dailyOf(p).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) });
+  const planDuration = (p: Plan) => t(`plans.duration.${p.id}`);
+  const fmtHtg = (n: number) => t("plans.htg_currency", { amount: n.toLocaleString(i18n.language) });
+  const fmtPriceLine = (p: Plan) =>
+    t("plans.price_line", { htg: p.htg.toLocaleString(i18n.language), usd: p.priceUsd });
 
   const accessUntil = useMemo(() => {
     const d = new Date();
@@ -190,28 +230,85 @@ export function Plans() {
 
   const startAutomatic = () => setLocation(`/tranzak-checkout?planId=${selectedPlan.id}`);
 
+  /* ---------- Avantages VIP (9 avantages officiels) ---------- */
+  const BenefitsSection = (
+    <div className="mt-12">
+      <div className="mb-4">
+        <h2 className="font-serif text-2xl font-semibold tracking-tight">{t("plans.benefits_title")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("plans.benefits_subtitle")}</p>
+      </div>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {VIP_BENEFITS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li
+              key={item.key}
+              className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4"
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-500">
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium leading-snug text-foreground">{t(item.key)}</p>
+                {"hasSupportLinks" in item && item.hasSupportLinks && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <a
+                      href={supportContacts.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-amber-400 hover:text-amber-500"
+                    >
+                      WhatsApp <ArrowUpRight className="h-3 w-3" />
+                    </a>
+                    <a
+                      href={supportContacts.telegramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:border-amber-400 hover:text-amber-500"
+                    >
+                      Telegram <ArrowUpRight className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+
   /* ---------- Récapitulatif (commun aux étapes 1 et 2) ---------- */
   const Summary = (
     <aside className="rounded-3xl border border-border bg-card p-6">
       <p className="text-sm text-muted-foreground">{t("plans.summary_title")}</p>
       <div className="mt-1 flex items-baseline justify-between gap-3">
         <h3 className="font-serif text-2xl font-semibold tracking-tight">{planName(selectedPlan)}</h3>
-        <span className="text-sm text-muted-foreground">{fmtDays(selectedPlan.days)}</span>
+        <span className="text-sm text-muted-foreground">{planDuration(selectedPlan)}</span>
       </div>
 
       <div className="mt-6 flex items-end justify-between border-t border-border pt-5">
         <span className="text-sm text-muted-foreground">{t("plans.total")}</span>
         <div className="text-right">
-          <div className="font-serif text-4xl font-semibold leading-none tracking-tight tabular-nums">
-            {selectedPlan.priceUsd} <span className="text-xl font-medium text-muted-foreground">$</span>
+          <div className="font-serif text-3xl font-semibold leading-none tracking-tight tabular-nums">
+            {fmtHtg(selectedPlan.htg)}
           </div>
-          <div className="mt-1.5 text-sm text-muted-foreground tabular-nums">{fmtHtg(selectedPlan.htg)}</div>
+          <div className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+            ${selectedPlan.priceUsd} USD
+          </div>
         </div>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">{t("plans.access_until", { date: accessUntil })}</p>
 
       <ul className="mt-6 space-y-2.5 border-t border-border pt-5 text-sm">
-        {(["plans.includes_media", "plans.includes_catalog", "plans.includes_community"] as const).map((k) => (
+        {(
+          [
+            "plans.benefit_unlimited_access",
+            "plans.benefit_ad_free",
+            "plans.benefit_full_hd",
+            "plans.benefit_offline_downloads",
+          ] as const
+        ).map((k) => (
           <li key={k} className="flex items-start gap-2.5">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" strokeWidth={2.5} />
             <span>{t(k)}</span>
@@ -261,30 +358,41 @@ export function Plans() {
       {/* ================= ÉTAPE 1 : FORMULES ================= */}
       {step === "info" && (
         <div className="animate-fade-in">
-          {isUserVip ? (
-            <div className="mx-auto max-w-md py-10 text-center">
-              <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400 text-black">
-                <Crown className="h-6 w-6" />
+          {isUserVip && !showRenewalPlans ? (
+            <div className="mx-auto max-w-3xl py-6">
+              <div className="mx-auto max-w-md text-center">
+                <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400 text-black">
+                  <Crown className="h-6 w-6" />
+                </div>
+                <h1 className="font-serif text-3xl font-semibold tracking-tight md:text-4xl">{t("plans.vip_active_title")}</h1>
+                <p className="mt-3 text-muted-foreground">{t("plans.vip_active_sub")}</p>
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <Button
+                    onClick={() => setLocation("/vip-catalog")}
+                    className="h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300"
+                  >
+                    {t("Explorer le catalogue privé")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowRenewalPlans(true)}
+                    className="h-12 rounded-full px-6 text-base font-medium"
+                  >
+                    {t("account.extend")}
+                  </Button>
+                </div>
               </div>
-              <h1 className="font-serif text-3xl font-semibold tracking-tight md:text-4xl">{t("plans.vip_active_title")}</h1>
-              <p className="mt-3 text-muted-foreground">{t("plans.vip_active_sub")}</p>
-              <Button
-                onClick={() => setLocation("/vip-catalog")}
-                className="mt-8 h-12 rounded-full bg-amber-400 px-8 text-base font-semibold text-black hover:bg-amber-300"
-              >
-                {t("Explorer le catalogue privé")}
-              </Button>
+              {BenefitsSection}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
               <section className="lg:col-span-7">
                 <h1 className="font-serif text-4xl font-semibold tracking-tight md:text-5xl">{t("plans.hero_title")}</h1>
-                <p className="mt-4 max-w-md text-lg text-muted-foreground">{t("plans.hero_sub")}</p>
+                <p className="mt-4 max-w-lg text-lg text-muted-foreground">{t("plans.hero_sub")}</p>
 
-                <div role="radiogroup" aria-label={t("plans.hero_title")} className="mt-10 space-y-2.5">
+                <div role="radiogroup" aria-label={t("plans.hero_title")} className="mt-10 space-y-3">
                   {SUBSCRIPTION_PLANS.map((p) => {
                     const selected = p.id === selectedPlanId;
-                    const saving = savingOf(p);
                     return (
                       <button
                         key={p.id}
@@ -312,31 +420,39 @@ export function Plans() {
 
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                            <span className="text-base font-semibold">{planName(p)}</span>
+                            <span className="text-base font-semibold">
+                              {planName(p)} ({planDuration(p)})
+                            </span>
                             {p.popular && (
-                              <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-black">
+                              <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-semibold text-black">
                                 {t("plans.most_chosen")}
                               </span>
                             )}
-                          </span>
-                          <span className="mt-0.5 block text-sm text-muted-foreground">
-                            {fmtDays(p.days)} · {fmtDaily(p)}
-                            {saving > 0 && (
-                              <span className="ml-2 font-medium text-emerald-600 dark:text-emerald-400">
-                                {t("plans.save_pct", { pct: saving })}
+                            {"saveBadgeKey" in p && p.saveBadgeKey && (
+                              <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                {t(p.saveBadgeKey)}
                               </span>
                             )}
+                          </span>
+                          <span className="mt-1 block text-sm font-medium text-muted-foreground tabular-nums">
+                            {fmtPriceLine(p)}
                           </span>
                         </span>
 
                         <span className="shrink-0 text-right">
-                          <span className="block font-serif text-xl font-semibold tabular-nums">{p.priceUsd} $</span>
-                          <span className="block text-xs text-muted-foreground tabular-nums">{fmtHtg(p.htg)}</span>
+                          <span className="block font-serif text-xl font-semibold tabular-nums">
+                            ${p.priceUsd}
+                          </span>
+                          <span className="block text-xs text-muted-foreground tabular-nums">
+                            {fmtHtg(p.htg)}
+                          </span>
                         </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {BenefitsSection}
 
                 <div className="mt-12">
                   <h2 className="text-sm font-semibold text-muted-foreground">{t("plans.communities_title")}</h2>
@@ -376,9 +492,11 @@ export function Plans() {
               <div className="fixed inset-x-0 bottom-[84px] z-40 px-4 lg:hidden">
                 <div className="mx-auto flex max-w-md items-center gap-4 rounded-2xl border border-border bg-background/90 p-3 pl-5 shadow-xl backdrop-blur-xl">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{planName(selectedPlan)}</div>
+                    <div className="truncate text-sm font-semibold">
+                      {planName(selectedPlan)} ({planDuration(selectedPlan)})
+                    </div>
                     <div className="text-xs text-muted-foreground tabular-nums">
-                      {selectedPlan.priceUsd} $ · {fmtHtg(selectedPlan.htg)}
+                      {fmtPriceLine(selectedPlan)}
                     </div>
                   </div>
                   <Button
@@ -617,7 +735,7 @@ export function Plans() {
                   <p className="text-sm text-muted-foreground">
                     {t("Vous préférez un autre moyen de paiement ?")}{" "}
                     <a
-                      href="https://T.me/dg_haitiannud"
+                      href={supportContacts.telegramUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="font-medium text-foreground underline underline-offset-4"

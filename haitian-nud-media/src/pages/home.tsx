@@ -104,7 +104,7 @@ function PhotoCard({ photo, locked, onOpen }: { photo: Photo; locked: boolean; o
 
 export function Home() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
+  const { isSignedIn, isVip } = useAuth();
   const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState<TabId>("all");
   const [allVideos, setAllVideos] = useState<Video[]>([]);
@@ -115,7 +115,7 @@ export function Home() {
   const [sortBy, setSortBy] = useState<"recent" | "views">("recent");
   const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
 
-  const isUserVip = isSignedIn && appUser && (appUser as any).plan === "vip";
+  const isUserVip = isSignedIn && isVip;
 
   useEffect(() => {
     setIsLoadingVideos(true);

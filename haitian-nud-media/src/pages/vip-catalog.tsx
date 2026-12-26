@@ -19,14 +19,14 @@ const TABS: { id: CatalogTab; label: string }[] = [
 
 export function VipCatalog() {
   const { t, i18n } = useTranslation();
-  const { isSignedIn, appUser } = useAuth();
+  const { isSignedIn, isVip } = useAuth();
   const [activeTab, setActiveTab] = useState<CatalogTab>("all-vip");
   const [vipVideos, setVipVideos] = useState<Video[]>([]);
   const [vipPhotos, setVipPhotos] = useState<Photo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Protection double : connecté + statut VIP requis
-  const isAccessGranted = isSignedIn && appUser && (appUser as any).plan === "vip";
+  // Protection double : connecté + statut VIP actif requis
+  const isAccessGranted = isSignedIn && isVip;
 
   useEffect(() => {
     if (!isAccessGranted) return;
