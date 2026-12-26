@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
@@ -352,7 +353,7 @@ export function Plans() {
   );
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-6xl px-5 pb-44 pt-10 md:pb-24 md:pt-16">
+    <div className="mx-auto min-h-screen w-full max-w-6xl px-5 pb-32 pt-10 md:pb-24 md:pt-16">
       {step !== "success" && Stepper}
 
       {/* ================= ÉTAPE 1 : FORMULES ================= */}
@@ -452,6 +453,19 @@ export function Plans() {
                   })}
                 </div>
 
+                {/* CTA principal immédiat sous les formules (mobile / tablette) */}
+                <div className="mt-6 space-y-3 lg:hidden">
+                  <Button
+                    onClick={goToPayment}
+                    className="h-12 w-full rounded-full bg-amber-400 text-base font-semibold text-black shadow-lg shadow-amber-400/20 hover:bg-amber-300"
+                  >
+                    {isSignedIn ? t("plans.continue") : t("plans.sign_in_to_continue")} — {fmtPriceLine(selectedPlan)}
+                  </Button>
+                  <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                    <Lock className="h-3.5 w-3.5" /> {t("plans.secure_note")}
+                  </p>
+                </div>
+
                 {BenefitsSection}
 
                 <div className="mt-12">
@@ -488,25 +502,29 @@ export function Plans() {
                 </div>
               </div>
 
-              {/* Barre d'action mobile */}
-              <div className="fixed inset-x-0 bottom-[84px] z-40 px-4 lg:hidden">
-                <div className="mx-auto flex max-w-md items-center gap-4 rounded-2xl border border-border bg-background/90 p-3 pl-5 shadow-xl backdrop-blur-xl">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">
-                      {planName(selectedPlan)} ({planDuration(selectedPlan)})
+              {/* Barre flottante fixe en bas d'écran sur mobile (sans chevaucher la BottomNav ni le bouton chat) */}
+              {typeof document !== "undefined" &&
+                createPortal(
+                  <div className="pointer-events-none fixed inset-x-0 bottom-[72px] z-40 pl-3 pr-[88px] md:bottom-5 md:px-4 lg:hidden">
+                    <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-amber-400/40 bg-background/95 p-2.5 pl-4 shadow-2xl backdrop-blur-xl">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold">
+                          {planName(selectedPlan)}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground tabular-nums">
+                          {fmtPriceLine(selectedPlan)}
+                        </div>
+                      </div>
+                      <Button
+                        onClick={goToPayment}
+                        className="h-10 shrink-0 rounded-full bg-amber-400 px-5 text-sm font-semibold text-black hover:bg-amber-300"
+                      >
+                        {isSignedIn ? t("plans.continue") : t("plans.sign_in_to_continue")}
+                      </Button>
                     </div>
-                    <div className="text-xs text-muted-foreground tabular-nums">
-                      {fmtPriceLine(selectedPlan)}
-                    </div>
-                  </div>
-                  <Button
-                    onClick={goToPayment}
-                    className="h-11 shrink-0 rounded-full bg-amber-400 px-6 font-semibold text-black hover:bg-amber-300"
-                  >
-                    {isSignedIn ? t("plans.continue") : t("plans.sign_in_to_continue")}
-                  </Button>
-                </div>
-              </div>
+                  </div>,
+                  document.body,
+                )}
             </div>
           )}
         </div>
