@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
 import { CreditCard, Receipt, RefreshCw, Search } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,7 @@ export function PaymentsHubTab({ token }: { token: string }) {
   const [transactions, setTransactions] = useState<PaymentTx[]>([]);
   const [summary, setSummary] = useState({ totalCount: 0, completedCount: 0, completedAmountHtg: 0 });
   const [loading, setLoading] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
 
   const loadTransactions = async () => {
     if (!token) return;
@@ -77,6 +79,38 @@ export function PaymentsHubTab({ token }: { token: string }) {
       console.warn("Failed to load Tranzak transactions:", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleReconcileTranzak = async () => {
+    if (!token || reconciling) return;
+    setReconciling(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/admin/payments/reconcile`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ limit: 150 }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok) {
+        throw new Error(data?.error || t("admin.payments_sync_error"));
+      }
+      toast.success(
+        t("admin.payments_sync_ok", {
+          checked: data.checked ?? 0,
+          failed: data.markedFailed ?? 0,
+          activated: data.activatedCompleted ?? 0,
+        })
+      );
+      await loadTransactions();
+    } catch (err: any) {
+      toast.error(err?.message || t("admin.payments_sync_error"));
+    } finally {
+      setReconciling(false);
     }
   };
 
@@ -123,10 +157,22 @@ export function PaymentsHubTab({ token }: { token: string }) {
                 })}
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={loadTransactions} disabled={loading} className="rounded-full">
-              <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              {t("Actualiser")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleReconcileTranzak}
+                disabled={reconciling || loading}
+                className="rounded-full"
+              >
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${reconciling ? "animate-spin" : ""}`} />
+                {t("admin.payments_sync_tranzak")}
+              </Button>
+              <Button variant="outline" size="sm" onClick={loadTransactions} disabled={loading} className="rounded-full">
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                {t("Actualiser")}
+              </Button>
+            </div>
           </CardHeader>
 
           <CardContent className="space-y-4">

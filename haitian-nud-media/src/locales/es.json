@@ -799,5 +799,8 @@
   "admin.members_cannot_block_self": "No puedes bloquear tu propia cuenta.",
   "admin.pagination_prev": "Anterior",
   "admin.pagination_next": "Siguiente",
-  "admin.pagination_page": "Página {{page}} / {{totalPages}}"
+  "admin.pagination_page": "Página {{page}} / {{totalPages}}",
+  "admin.payments_sync_tranzak": "Sincronizar Tranzak",
+  "admin.payments_sync_ok": "Sincronización completa: {{checked}} verificados, {{failed}} vencidos/fallidos, {{activated}} activados.",
+  "admin.payments_sync_error": "No se pudieron sincronizar los pagos de Tranzak."
 }

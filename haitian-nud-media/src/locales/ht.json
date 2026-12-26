@@ -799,5 +799,8 @@
   "admin.members_cannot_block_self": "Ou pa ka bloke pwòp kont ou.",
   "admin.pagination_prev": "Anvan",
   "admin.pagination_next": "Swivan",
-  "admin.pagination_page": "Paj {{page}} / {{totalPages}}"
+  "admin.pagination_page": "Paj {{page}} / {{totalPages}}",
+  "admin.payments_sync_tranzak": "Senkronize Tranzak",
+  "admin.payments_sync_ok": "Senkronizasyon fini : {{checked}} verifye, {{failed}} ekspire/echwe, {{activated}} aktive.",
+  "admin.payments_sync_error": "Pa kapab senkronize peman Tranzak yo."
 }
